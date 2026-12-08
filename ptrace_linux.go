@@ -259,14 +259,7 @@ func (p *TracedProgram) protectSyscall() (func() error, error) {
 		return nil, err
 	}
 	return func() error {
-		restoreErr := p.Restore()
-		maskErr := p.ptraceSignalMask(unix.PTRACE_SETSIGMASK, &savedMask)
-		if maskErr == nil {
-			// A pending signal can update the ptrace register state as the mask
-			// changes, so apply the saved registers again afterward.
-			restoreErr = errors.Join(restoreErr, p.setRegs(p.backupRegs))
-		}
-		return errors.Join(restoreErr, maskErr)
+		return errors.Join(p.Restore(), p.ptraceSignalMask(unix.PTRACE_SETSIGMASK, &savedMask))
 	}, nil
 }
 

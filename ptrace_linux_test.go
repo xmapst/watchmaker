@@ -223,7 +223,7 @@ func TestPtraceSignals(t *testing.T) {
 				t.Fatal("target's initial SIGUSR2 mask is missing")
 			}
 			// A thread-directed signal pending before SINGLESTEP deterministically
-			// exposed the old bug: RAX still held SYS_GETPID, not the syscall result.
+			// exposed the old bug: the tracer treated a signal stop as syscall completion.
 			if err := unix.Tgkill(pid, pid, signal); err != nil {
 				t.Fatal(err)
 			}
@@ -251,8 +251,11 @@ func TestPtraceSignals(t *testing.T) {
 			if err := program.ptraceSignalMask(unix.PTRACE_GETSIGMASK, &afterMask); err != nil {
 				t.Fatal(err)
 			}
-			if beforeRegs != afterRegs || !bytes.Equal(beforeCode, afterCode) || beforeMask != afterMask {
-				t.Fatalf("syscall failed to restore target state: regs=%v code=%v mask=%#x/%#x", beforeRegs == afterRegs, bytes.Equal(beforeCode, afterCode), beforeMask, afterMask)
+			if !restoredRegistersEqual(beforeRegs, afterRegs) {
+				t.Fatalf("syscall failed to restore registers:\nbefore=%+v\nafter=%+v", beforeRegs, afterRegs)
+			}
+			if !bytes.Equal(beforeCode, afterCode) || beforeMask != afterMask {
+				t.Fatalf("syscall failed to restore target state: code=%x/%x mask=%#x/%#x", beforeCode, afterCode, beforeMask, afterMask)
 			}
 			if err := program.Detach(); err != nil {
 				t.Fatal(err)
